@@ -3,6 +3,30 @@
  * Supports both GitHub and GitLab APIs for downloading repository contents
  */
 
+const TOKEN_STORAGE_KEY = 'git-downloader-token';
+
+// ===== Token Storage =====
+function loadSavedToken() {
+    try {
+        return localStorage.getItem(TOKEN_STORAGE_KEY);
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveToken(token) {
+    try {
+        if (token) {
+            localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        } else {
+            localStorage.removeItem(TOKEN_STORAGE_KEY);
+        }
+        return true;
+    } catch (e) {
+        return false;
+    }
+}
+
 // ===== Base Provider Class =====
 class GitProvider {
     constructor() {
@@ -536,6 +560,8 @@ class UIController {
     initElements() {
         this.urlInput = document.getElementById('github-url');
         this.tokenInput = document.getElementById('github-token');
+        this.rememberTokenCheckbox = document.getElementById('remember-token');
+        this.clearTokenBtn = document.getElementById('clear-token-btn');
         this.downloadBtn = document.getElementById('download-btn');
         this.pasteBtn = document.getElementById('paste-btn');
         this.progressSection = document.getElementById('progress-section');
@@ -543,11 +569,20 @@ class UIController {
         this.errorMessage = document.getElementById('error-message');
         this.successSection = document.getElementById('success-section');
         this.successMessage = document.getElementById('success-message');
+
+        // Load saved token on init
+        const savedToken = loadSavedToken();
+        if (savedToken) {
+            this.tokenInput.value = savedToken;
+            this.rememberTokenCheckbox.checked = true;
+        }
+        this.updateClearTokenVisibility();
     }
 
     bindEvents() {
         this.downloadBtn.addEventListener('click', () => this.handleDownload());
         this.pasteBtn.addEventListener('click', () => this.handlePaste());
+        this.clearTokenBtn.addEventListener('click', () => this.handleClearToken());
         this.urlInput.addEventListener('keypress', (e) => {
             if (e.key === 'Enter') this.handleDownload();
         });
@@ -555,6 +590,37 @@ class UIController {
         this.urlInput.addEventListener('input', () => {
             this.hideMessages();
         });
+
+        this.rememberTokenCheckbox.addEventListener('change', () => {
+            if (!this.rememberTokenCheckbox.checked) {
+                saveToken(null);
+                this.updateClearTokenVisibility();
+            }
+        });
+    }
+
+    handleClearToken() {
+        this.tokenInput.value = '';
+        saveToken(null);
+        this.rememberTokenCheckbox.checked = false;
+        this.updateClearTokenVisibility();
+        this.tokenInput.focus();
+    }
+
+    updateClearTokenVisibility() {
+        const hasSavedToken = !!loadSavedToken();
+        this.clearTokenBtn.style.display = hasSavedToken ? 'inline-flex' : 'none';
+    }
+
+    maybeSaveToken() {
+        const token = this.tokenInput.value?.trim();
+        if (this.rememberTokenCheckbox.checked && token) {
+            saveToken(token);
+            this.updateClearTokenVisibility();
+        } else if (!this.rememberTokenCheckbox.checked) {
+            saveToken(null);
+            this.updateClearTokenVisibility();
+        }
     }
 
     async handlePaste() {
@@ -605,6 +671,7 @@ class UIController {
                     result = await this.currentProvider.downloadSingleFile(parsed, filename);
                 }
                 this.showSuccess(`Downloaded from ${provider.name}: ${result.name}`);
+                this.maybeSaveToken();
             } else {
                 // Folder download
                 if (type === 'github') {
@@ -617,6 +684,7 @@ class UIController {
                 this.showSuccess(
                     `Downloaded ${result.filesCount} files from ${provider.name} as ${result.name} (${this.formatFileSize(result.size)})`
                 );
+                this.maybeSaveToken();
             }
         } catch (error) {
             if (error.message !== 'Download cancelled') {

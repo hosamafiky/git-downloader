@@ -80,7 +80,17 @@
                             id="github-token" 
                             class="input-field token-input" 
                             placeholder="GitHub: ghp_xxx... or GitLab: glpat-xxx..."
+                            autocomplete="off"
                         >
+                        <div class="token-actions">
+                            <label class="token-remember">
+                                <input type="checkbox" id="remember-token" checked>
+                                <span>Remember token</span>
+                            </label>
+                            <button type="button" class="token-clear-btn" id="clear-token-btn" title="Clear saved token">
+                                Clear saved token
+                            </button>
+                        </div>
                         <p class="input-hint">Add a GitHub or GitLab token for private repos & higher rate limits</p>
                     </div>
                 </details>
